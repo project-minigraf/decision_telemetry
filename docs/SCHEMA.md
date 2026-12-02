@@ -1,6 +1,6 @@
 # decision-telemetry schema, version 1
 
-This is the contract between instrumenters (today: the Java proof of concept) and readers (the CLI, a future MCP server, a future IDE plugin, anything else). It does not depend on Java. An instrumenter for any language with Minigraf bindings can write the same files, and every reader will work on them.
+This schema defines the files that instrumenters write and readers open. The current instrumenter is a Java proof of concept, but an instrumenter in any language with Minigraf bindings can write files that the same readers can open.
 
 Change it only with a version bump. The version is stored in every run as `:run/schema` (Minigraf) or `"schema"` (JSON).
 
@@ -38,7 +38,7 @@ Every node carries `file` and `line`. `file` is relative to the repository root 
 
 ## Code idents
 
-Frames also carry a **code ident**: the same ident [temporal_reasoning](https://github.com/project-minigraf/temporal_reasoning) mints for a function when it ingests git history. With it, a trail can be joined to the commits and agent sessions that last changed the code.
+Each frame stores a **code ident**, the same function identifier that [temporal_reasoning](https://github.com/project-minigraf/temporal_reasoning) creates from git history. Use that identifier to find which commits and agent sessions last changed the function.
 
 ```
 code ident = ":function/" + slug(file + "::" + function name)
@@ -64,7 +64,7 @@ Inputs are stored as display strings, rendered when the decision happened:
 | redacted | `<redacted>` |
 | any other object | `<TypeName>`, or its `toString()` only when the user allows that type |
 
-Values must be stable across runs, or diffs fill with noise. Never store identity hashes, addresses or timestamps as values.
+Recorded values must be stable across runs. Do not store identity hashes, addresses or timestamps as values.
 
 Branch outcomes are `true` or `false` for `if` and `ternary`. For `switch` the outcome is the rendered selector value.
 
@@ -150,11 +150,11 @@ Example: every decision made by the frames above node 18, before node 18:
 
 ## JSON Lines storage (`.jsonl`)
 
-The fallback when Minigraf is not available. First line is the run header, then one line per node in id order. The shapes are the `run` and `node` objects below.
+Use JSON Lines when Minigraf is unavailable. The first line is a `run` object. It is followed by one `node` object per line in ID order.
 
 ## JSON shapes
 
-Every CLI command prints these shapes with `--json`. They are the base for an agent API.
+Every CLI command uses the formats below when called with `--json`.
 
 `run`:
 

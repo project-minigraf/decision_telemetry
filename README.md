@@ -1,10 +1,8 @@
 # decision-telemetry
 
-Decision telemetry records which way your code went at each `if`, ternary and `switch`, and the values that drove each choice. It stores each run in a [Minigraf](https://github.com/project-minigraf/minigraf) file. Then it compares two runs and tells you where they parted ways, and why.
+Decision telemetry records which way your code went at each `if`, ternary and `switch`, and the values that drove each choice. It stores each run in a [Minigraf](https://github.com/project-minigraf/minigraf) file. Use `trail diff` to find the first branch that differed and see which recorded values changed before it.
 
-It is not tied to one language. Runs follow a language-neutral [schema](docs/SCHEMA.md), and the plan is to support every language that has Minigraf bindings. The Java code in [`java/`](java/) is a proof of concept.
-
-It is built for code that nobody on the team knows well, such as large amounts of AI-generated code. An SRE should not need to read the code to find the decision that went wrong.
+The Java code in [`java/`](java/) is a proof of concept. Other instrumenters can write the same [run format](docs/SCHEMA.md). The goal is to support each language with Minigraf bindings. An SRE can use the trail to start investigating a branch in unfamiliar code before reading its implementation.
 
 > Status: early spike (0.1.0-SNAPSHOT). Only the Java proof of concept exists so far. The API and file format may change.
 
@@ -35,7 +33,7 @@ Input changes before it (possible causes):
     changed latencyMillis: 5 -> 80
 ```
 
-The cache lookup found nothing in the slow run, so the customer lost the gold discount. The loyalty latency is the likely cause. The loyalty work ran on a pool thread, and the trail followed it there.
+The cache lookup found nothing in the slow run, so the customer lost the gold discount. The loyalty latency is the likely cause. The trail includes the loyalty lookup on the worker thread.
 
 ## Using the Java proof of concept
 
@@ -161,7 +159,7 @@ trail query <run.graph> '<datalog>'     ad hoc Datalog, with ancestor and decisi
 java -cp trail-runtime.jar:minigraf-jvm.jar io.github.adityamukho.trail.cli.TrailCli diff a.graph b.graph
 ```
 
-Every command accepts `--json`. The JSON shapes are fixed and documented, so scripts and AI agents can use the same commands people use. `diff` exits with 1 when the runs diverged, so it also works in CI.
+Pass `--json` to any command to get the documented fields for scripts and other tools. `diff` exits with 1 when the runs diverged, so it also works in CI.
 
 ## How the Java instrumenter works
 
@@ -194,11 +192,11 @@ long discount(Tier tier, long subtotal) {
 }
 ```
 
-A few choices matter:
+The plugin records branches without changing how Java evaluates them.
 
-- **The condition is never touched.** Java's flow rules depend on the condition being a direct part of the `if`. Pattern variables (`if (!(o instanceof Foo f)) return; use(f);`) and definite assignment would break if it were wrapped in a call. So the plugin records at the start of each arm instead.
+- **The plugin leaves each `if` condition unchanged.** Wrapping it in a call would break Java's pattern-variable rules (`if (!(o instanceof Foo f)) return; use(f);`) and definite assignment. The plugin records at the start of each arm instead.
 - **Values are read after the condition runs**, from the variables the condition reads. Pattern variables and variables assigned inside the condition are left out, because they are not always readable there.
-- **Values are rendered right away** into short, stable strings. Objects show as `<TypeName>` unless you allow `toString()`, so personal data does not leak by accident and diffs do not fill with noise.
+- **Values are rendered right away** into short, stable strings. Objects show as `<TypeName>` unless you allow `toString()`, to avoid exposing personal data or including incidental changes to an object's string representation in diffs.
 - **Branch names are stable.** A branch is named by its source label if it has one, or by its position in the method. File paths are relative to the git root.
 - **Frames link to code history.** Each frame stores the same `:function/...` ident that [temporal_reasoning](https://github.com/project-minigraf/temporal_reasoning) uses for code entities, so a trail can be joined to the commits and agent sessions that changed that function.
 
@@ -210,7 +208,7 @@ The plugin uses `jdk.compiler` internals, like Lombok does. It opens them at sta
 
 Each kept run is one Minigraf `.graph` file (or one `.jsonl` file). One file per run fits Minigraf's single-file design: runs stay small, they can be copied and attached to a ticket, and old runs are deleted by deleting files.
 
-The format is a language-neutral contract, so other instrumenters and readers can share it. See [docs/SCHEMA.md](docs/SCHEMA.md).
+Writers and readers use the same [file format](docs/SCHEMA.md), regardless of language.
 
 ## Overhead
 

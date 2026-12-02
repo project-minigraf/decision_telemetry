@@ -9,7 +9,7 @@ import java.util.StringJoiner;
 
 /**
  * Renders runs, diffs and slices, as text for people and as JSON for tools and agents.
- * The JSON shapes are part of the public contract; see {@code docs/SCHEMA.md}.
+ * See {@code docs/SCHEMA.md} for the public JSON formats.
  */
 public final class Views {
     private Views() {
