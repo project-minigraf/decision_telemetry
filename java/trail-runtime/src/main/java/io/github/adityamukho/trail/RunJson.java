@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The JSON shape of runs and nodes. The JSONL sink and every {@code --json} CLI output use it,
- * so tools and agents see one shape. See {@code docs/SCHEMA.md}.
+ * The JSONL writer and the {@code --json} CLI output use the same run and node formats.
+ * See {@code docs/SCHEMA.md}.
  */
 public final class RunJson {
     public static final int SCHEMA_VERSION = 1;
