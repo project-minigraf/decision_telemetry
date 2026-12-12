@@ -101,9 +101,9 @@ def query_snapshot(fd, directory, name, args):
         return _run_cli(["why", file("file"), str(args["node"])])
     if name == "query":
         if not args["file"].endswith(".graph"):
-            raise ValueError
+            raise ValueError("File must end with .graph")
         if not re.match(r"^\s*\(query\s", args["datalog"]):
-            raise ValueError
+            raise ValueError("Datalog expression must start with (query")
         return _run_cli(["query", file("file"), args["datalog"]])
     if name == "runs":
         for filename in os.listdir(fd):

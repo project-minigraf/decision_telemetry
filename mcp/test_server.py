@@ -81,3 +81,27 @@ class ProtocolTest(unittest.TestCase):
             replies = exchange(root, ['{"jsonrpc":"1.0","id":7,"method":"ping"}',
                                       '{"jsonrpc":"2.0","id":8,"method":42,"result":{}}'])
         self.assertEqual([(r["id"], r["error"]["code"]) for r in replies], [(7, -32600), (8, -32600)])
+
+    def test_known_tool_errors_reach_the_client(self):
+        calls = [
+            ("show", {"file": "missing.graph"}, "missing.graph"),
+            ("query", {"file": "run.jsonl", "datalog": "(query x)"}, ".graph"),
+            ("query", {"file": "run.graph", "datalog": "bad"}, "(query"),
+            ("why", {"file": "run.graph", "node": True}, "integer"),
+        ]
+        with tempfile.TemporaryDirectory() as root:
+            requests = [request("tools/call", i, {"name": name, "arguments": args})
+                        for i, (name, args, _) in enumerate(calls)]
+            replies = exchange(root, requests + [
+                request("tools/call", 4, {"name": "unknown"}),
+                request("tools/call", 5, {"name": "show", "arguments": []}),
+                request("ping", 6)])
+        self.assertEqual([r["id"] for r in replies], list(range(7)))
+        for reply, (_, _, detail) in zip(replies, calls):
+            result = reply["result"]
+            self.assertIs(result["isError"], True)
+            item, = result["content"]
+            self.assertEqual(item["type"], "text")
+            self.assertIn(detail, item["text"])
+        self.assertEqual([r["error"]["code"] for r in replies[4:6]], [-32602, -32602])
+        self.assertEqual(replies[6]["result"], {})

@@ -101,8 +101,8 @@ def handle(msg, root):
                 try:
                     result = call(root, name, arguments)
                     send({"jsonrpc": "2.0", "id": id, "result": result})
-                except ValueError:
-                    error(-32602, "Invalid params", id)
+                except ValueError as exc:
+                    send({"jsonrpc": "2.0", "id": id, "result": {"isError": True, "content": [{"type": "text", "text": str(exc)}]}})
     else:
         error(-32601, "Method not found", id)
 
