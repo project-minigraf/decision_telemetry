@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+from trail_tools import TOOLS, call
+
 
 def reject_constant(value):
     raise ValueError(f"Invalid JSON constant: {value}")
@@ -44,13 +46,10 @@ def handle_initialize(params):
     }
 
 
-def handle_tools_call(params):
-    if not isinstance(params, dict) or "name" not in params:
-        return None
-    return None
 
 
-def handle(msg):
+
+def handle(msg, root):
     if not isinstance(msg, dict):
         error(-32600, "Invalid Request")
         return
@@ -87,13 +86,23 @@ def handle(msg):
     elif method == "ping":
         send({"jsonrpc": "2.0", "id": id, "result": {}})
     elif method == "tools/list":
-        send({"jsonrpc": "2.0", "id": id, "result": {"tools": []}})
+        send({"jsonrpc": "2.0", "id": id, "result": {"tools": TOOLS}})
     elif method == "tools/call":
-        result = handle_tools_call(params)
-        if result is None:
+        if not isinstance(params, dict):
             error(-32602, "Invalid params", id)
         else:
-            send({"jsonrpc": "2.0", "id": id, "result": result})
+            name = params.get("name")
+            arguments = params.get("arguments", {})
+            if not isinstance(name, str) or not isinstance(arguments, dict):
+                error(-32602, "Invalid params", id)
+            elif name not in {t["name"] for t in TOOLS}:
+                error(-32602, "Invalid params", id)
+            else:
+                try:
+                    result = call(root, name, arguments)
+                    send({"jsonrpc": "2.0", "id": id, "result": result})
+                except ValueError:
+                    error(-32602, "Invalid params", id)
     else:
         error(-32601, "Method not found", id)
 
@@ -101,7 +110,7 @@ def handle(msg):
 def main():
     if len(sys.argv) < 2:
         sys.exit(1)
-    d = Path(sys.argv[1])
+    d = Path(sys.argv[1]).resolve()
     if not d.is_dir():
         sys.exit(1)
     for line in sys.stdin.buffer:
@@ -110,7 +119,7 @@ def main():
         except (ValueError, RecursionError):
             error(-32700, "Parse error")
             continue
-        handle(msg)
+        handle(msg, d)
 
 
 if __name__ == "__main__":
