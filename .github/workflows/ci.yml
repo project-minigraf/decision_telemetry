@@ -32,3 +32,12 @@ jobs:
           CP="trail-runtime/target/classes:$(mvn -B -ntp -q -pl trail-demo dependency:build-classpath -Dmdep.outputFile=/dev/stdout)"
           java -cp "$CP" io.github.adityamukho.trail.cli.TrailCli runs trail-demo/target/decision-telemetry-demo
           java -cp "$CP" io.github.adityamukho.trail.cli.TrailCli runs trail-demo/target/decision-telemetry-demo --json
+      - name: Python unit tests
+        run: python3 -m unittest discover -s ../mcp
+      - name: Inspect Commons Codec recordings through MCP
+        if: matrix.java == '17'
+        timeout-minutes: 10
+        run: |
+          bash ../examples/commons-codec/record.sh "$RUNNER_TEMP/codec-runs"
+          mvn -B -ntp -q -pl trail-demo dependency:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/trail.cp"
+          CLASSPATH="trail-runtime/target/classes:$(cat "$RUNNER_TEMP/trail.cp")" python3 ../examples/commons-codec/check_mcp.py "$RUNNER_TEMP/codec-runs"

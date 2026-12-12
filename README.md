@@ -259,3 +259,47 @@ at your option.
 ### Contribution
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+## Inspect recorded runs through MCP
+
+From the repository root, build and record two runs against unmodified Apache Commons Codec 1.17.1 `BinaryCodec` (compiled with the javac plugin, decoding zero and one):
+
+```bash
+mvn -B -ntp -f java/pom.xml install
+work=$(mktemp -d)
+bash examples/commons-codec/record.sh "$work/runs"
+mvn -B -ntp -q -f java/trail-demo/pom.xml dependency:build-classpath \
+  -Dmdep.outputFile="$work/classpath"
+export CLASSPATH="$PWD/java/trail-runtime/target/classes:$(cat "$work/classpath")"
+python3 examples/commons-codec/check_mcp.py "$work/runs"
+```
+
+`record.sh` requires that its output directory does not already exist.
+
+### Stdio client configuration
+
+Configure your MCP client to launch the server over stdio:
+
+```json
+{
+  "command": "python3",
+  "args": ["<absolute-path>/mcp/server.py", "<absolute-path>/runs"],
+  "env": { "CLASSPATH": "<expanded CLASSPATH>" }
+}
+```
+
+The runs directory must be a trusted, closed set of recorded runs.
+
+### Advertised tools
+
+| Tool | Signature | Notes |
+|------|-----------|-------|
+| `runs` | `runs()` | List available runs |
+| `show` | `show(file)` | Display a run |
+| `diff` | `diff(baseline, candidate)` | Compare two runs |
+| `why` | `why(file, node)` | Explain a node |
+| `query` | `query(file, datalog)` | Datalog query; requires `.graph` |
+
+All filenames are relative to the runs directory.
+
+The stdio server uses Python 3.10+ on POSIX and speaks MCP 2025-11-25. It copies the requested recordings into a temporary directory before invoking the Java CLI. Listing runs requires temporary space for all eligible recordings.
